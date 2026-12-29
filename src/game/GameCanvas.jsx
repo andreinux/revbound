@@ -1,0 +1,254 @@
+
+import { useRef, useState } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Sky } from "@react-three/drei";
+import * as THREE from "three";
+
+import Motorcycle from "./Motorcycle";
+import TestRoad from "./TestRoad";
+import useGameControls from "./useGameControls";
+
+function GameScene({ onSpeedChange, onCameraChange }) {
+  const bikeRef = useRef();
+  const keys = useGameControls();
+
+  const speedRef = useRef(0);
+  const steeringRef = useRef(0);
+
+  const cameraModeRef = useRef("third");
+  const previousCameraKey = useRef(false);
+  const uiUpdateTimer = useRef(0);
+
+  const { camera } = useThree();
+
+  const cameraPosition = useRef(new THREE.Vector3());
+  const lookTarget = useRef(new THREE.Vector3());
+
+  useFrame((_, delta) => {
+    if (!bikeRef.current) return;
+
+    const dt = Math.min(delta, 0.05);
+    const bike = bikeRef.current;
+
+    const accelerating =
+      keys.current.KeyW || keys.current.ArrowUp;
+
+    const braking =
+      keys.current.KeyS ||
+      keys.current.ArrowDown ||
+      keys.current.Space;
+
+    const left =
+      keys.current.KeyA || keys.current.ArrowLeft;
+
+    const right =
+      keys.current.KeyD || keys.current.ArrowRight;
+
+    // Camera switching
+    const cameraKey = keys.current.KeyC;
+
+    if (cameraKey && !previousCameraKey.current) {
+      cameraModeRef.current =
+        cameraModeRef.current === "third" ? "first" : "third";
+
+      onCameraChange(cameraModeRef.current);
+    }
+
+    previousCameraKey.current = cameraKey;
+
+    // Acceleration and braking
+    if (accelerating) {
+      speedRef.current += 18 * dt;
+    } else {
+      speedRef.current -= 5 * dt;
+    }
+
+    if (braking) {
+      speedRef.current -= 30 * dt;
+    }
+
+    speedRef.current = THREE.MathUtils.clamp(
+      speedRef.current,
+      0,
+      120
+    );
+
+    const speedFactor = speedRef.current / 120;
+
+    // Steering
+    const steeringInput = (right ? 1 : 0) - (left ? 1 : 0);
+
+    steeringRef.current = THREE.MathUtils.damp(
+      steeringRef.current,
+      steeringInput,
+      9,
+      dt
+    );
+
+    const steeringPower = THREE.MathUtils.lerp(
+      0.75,
+      0.28,
+      speedFactor
+    );
+
+    bike.rotation.y -=
+      steeringRef.current * steeringPower * dt;
+
+    // Movement
+    const movementSpeed = speedRef.current * 0.12;
+
+    const nextX =
+      bike.position.x -
+      Math.sin(bike.rotation.y) * movementSpeed * dt;
+
+    const nextZ =
+      bike.position.z -
+      Math.cos(bike.rotation.y) * movementSpeed * dt;
+
+    // Temporary road boundary
+    const roadLimit = 4.2;
+
+    if (Math.abs(nextX) <= roadLimit) {
+      bike.position.x = nextX;
+    } else {
+      bike.position.x = THREE.MathUtils.clamp(
+        nextX,
+        -roadLimit,
+        roadLimit
+      );
+
+      bike.rotation.y = THREE.MathUtils.damp(
+        bike.rotation.y,
+        0,
+        2.5,
+        dt
+      );
+    }
+
+    bike.position.z = nextZ;
+
+    // Lean
+    bike.rotation.z = THREE.MathUtils.damp(
+      bike.rotation.z,
+      -steeringRef.current * speedFactor * 0.2,
+      5,
+      dt
+    );
+
+    bike.steering = steeringRef.current;
+
+    // Camera direction
+    const yaw = bike.rotation.y;
+
+    if (cameraModeRef.current === "third") {
+      // Third-person camera behind motorcycle
+      cameraPosition.current.set(
+        Math.sin(yaw) * 6,
+        3.2,
+        Math.cos(yaw) * 6
+      );
+
+      cameraPosition.current.add(bike.position);
+
+      lookTarget.current.copy(bike.position);
+      lookTarget.current.y += 1.1;
+    } else {
+      // First-person camera at rider position
+      cameraPosition.current.set(0, 1.55, -0.2);
+      cameraPosition.current.applyAxisAngle(
+        new THREE.Vector3(0, 1, 0),
+        yaw
+      );
+      cameraPosition.current.add(bike.position);
+
+      // Look forward in the direction the bike faces
+      lookTarget.current.set(
+        bike.position.x - Math.sin(yaw) * 10,
+        bike.position.y + 1.5,
+        bike.position.z - Math.cos(yaw) * 10
+      );
+    }
+
+    // Smooth camera movement
+    camera.position.lerp(
+      cameraPosition.current,
+      1 - Math.exp(-7 * dt)
+    );
+
+    camera.lookAt(lookTarget.current);
+
+    // Update HUD periodically instead of every frame
+    uiUpdateTimer.current += dt;
+
+    if (uiUpdateTimer.current >= 0.1) {
+      onSpeedChange(Math.round(speedRef.current));
+      uiUpdateTimer.current = 0;
+    }
+  });
+
+  return (
+    <>
+      <Sky sunPosition={[100, 20, 100]} />
+
+      <ambientLight intensity={1.2} />
+
+      <directionalLight
+        position={[10, 15, 5]}
+        intensity={2}
+        castShadow
+      />
+
+      <TestRoad />
+
+      <Motorcycle
+        bikeRef={bikeRef}
+        speedRef={speedRef}
+      />
+    </>
+  );
+}
+
+export default function GameCanvas() {
+  const [speed, setSpeed] = useState(0);
+  const [cameraMode, setCameraMode] = useState("third");
+
+  return (
+    <div className="game-container">
+      <Canvas
+        shadows
+        camera={{
+          position: [0, 4, 8],
+          fov: 65,
+        }}
+        dpr={[1, 1.5]}
+      >
+        <GameScene
+          onSpeedChange={setSpeed}
+          onCameraChange={setCameraMode}
+        />
+      </Canvas>
+
+      <div className="game-hud">
+        <div className="hud-title">REVBOUND</div>
+
+        <div className="camera-indicator">
+          {cameraMode === "third" ? "THIRD PERSON" : "FIRST PERSON"}
+          <span>PRESS C TO SWITCH</span>
+        </div>
+
+        <div className="speed-display">
+          <span>{speed}</span>
+          <small>KM/H</small>
+        </div>
+
+        <div className="controls-guide">
+          W / ↑ Accelerate<br />
+          S / ↓ Brake<br />
+          A / ← Steer left<br />
+          D / → Steer right<br />
+          C Camera switch
+        </div>
+      </div>
+    </div>
+  );
+}
