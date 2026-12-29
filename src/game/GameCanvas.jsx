@@ -8,7 +8,7 @@ import Motorcycle from "./Motorcycle";
 import TestRoad from "./TestRoad";
 import useGameControls from "./useGameControls";
 
-function GameScene({ onSpeedChange, onCameraChange }) {
+function GameScene({ onSpeedChange, onCameraChange, cameraMode }) {
   const bikeRef = useRef();
   const keys = useGameControls();
 
@@ -23,6 +23,7 @@ function GameScene({ onSpeedChange, onCameraChange }) {
 
   const cameraPosition = useRef(new THREE.Vector3());
   const lookTarget = useRef(new THREE.Vector3());
+  const worldUp = new THREE.Vector3(0, 1, 0);
 
   useFrame((_, delta) => {
     if (!bikeRef.current) return;
@@ -48,10 +49,11 @@ function GameScene({ onSpeedChange, onCameraChange }) {
     const cameraKey = keys.current.KeyC;
 
     if (cameraKey && !previousCameraKey.current) {
-      cameraModeRef.current =
+      const nextMode =
         cameraModeRef.current === "third" ? "first" : "third";
 
-      onCameraChange(cameraModeRef.current);
+      cameraModeRef.current = nextMode;
+      onCameraChange(nextMode);
     }
 
     previousCameraKey.current = cameraKey;
@@ -137,11 +139,10 @@ function GameScene({ onSpeedChange, onCameraChange }) {
 
     bike.steering = steeringRef.current;
 
-    // Camera direction
+    // Camera
     const yaw = bike.rotation.y;
 
     if (cameraModeRef.current === "third") {
-      // Third-person camera behind motorcycle
       cameraPosition.current.set(
         Math.sin(yaw) * 6,
         3.2,
@@ -153,31 +154,32 @@ function GameScene({ onSpeedChange, onCameraChange }) {
       lookTarget.current.copy(bike.position);
       lookTarget.current.y += 1.1;
     } else {
-      // First-person camera at rider position
-      cameraPosition.current.set(0, 1.55, -0.2);
-      cameraPosition.current.applyAxisAngle(
-        new THREE.Vector3(0, 1, 0),
-        yaw
+      // Lower first-person riding position
+      cameraPosition.current.set(
+        0,
+        2.05,
+        0.05
       );
+
+      cameraPosition.current.applyAxisAngle(worldUp, yaw);
       cameraPosition.current.add(bike.position);
 
-      // Look forward in the direction the bike faces
+      // Slightly downward road perspective
       lookTarget.current.set(
-        bike.position.x - Math.sin(yaw) * 10,
-        bike.position.y + 1.5,
-        bike.position.z - Math.cos(yaw) * 10
+        bike.position.x - Math.sin(yaw) * 20,
+        bike.position.y + 1.95,
+        bike.position.z - Math.cos(yaw) * 20
       );
     }
 
-    // Smooth camera movement
     camera.position.lerp(
       cameraPosition.current,
-      1 - Math.exp(-7 * dt)
+      1 - Math.exp(-8 * dt)
     );
 
     camera.lookAt(lookTarget.current);
 
-    // Update HUD periodically instead of every frame
+    // HUD update
     uiUpdateTimer.current += dt;
 
     if (uiUpdateTimer.current >= 0.1) {
@@ -203,6 +205,7 @@ function GameScene({ onSpeedChange, onCameraChange }) {
       <Motorcycle
         bikeRef={bikeRef}
         speedRef={speedRef}
+        firstPerson={cameraMode === "first"}
       />
     </>
   );
@@ -225,6 +228,7 @@ export default function GameCanvas() {
         <GameScene
           onSpeedChange={setSpeed}
           onCameraChange={setCameraMode}
+          cameraMode={cameraMode}
         />
       </Canvas>
 
