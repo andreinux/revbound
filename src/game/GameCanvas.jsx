@@ -1,3 +1,4 @@
+import TrafficManager from "./traffic/TrafficManager";
 
 import { useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -7,6 +8,7 @@ import * as THREE from "three";
 import Motorcycle from "./Motorcycle";
 import TestRoad from "./TestRoad";
 import useGameControls from "./useGameControls";
+import { isWorldPositionBlocked } from "./worldColliders";
 
 function GameScene({ onSpeedChange, onCameraChange, cameraMode }) {
   const bikeRef = useRef();
@@ -77,7 +79,7 @@ function GameScene({ onSpeedChange, onCameraChange, cameraMode }) {
 
     const speedFactor = speedRef.current / 120;
 
-    // Steering input
+    // Steering
     const steeringInput = (right ? 1 : 0) - (left ? 1 : 0);
 
     steeringRef.current = THREE.MathUtils.damp(
@@ -87,7 +89,6 @@ function GameScene({ onSpeedChange, onCameraChange, cameraMode }) {
       dt
     );
 
-    // Stronger turning response, especially at lower speeds
     const steeringPower = THREE.MathUtils.lerp(
       2.4,
       0.85,
@@ -97,14 +98,52 @@ function GameScene({ onSpeedChange, onCameraChange, cameraMode }) {
     bike.rotation.y -=
       steeringRef.current * steeringPower * dt;
 
-    // Movement
+    // Calculate intended movement
     const movementSpeed = speedRef.current * 0.12;
 
-    bike.position.x -=
-      Math.sin(bike.rotation.y) * movementSpeed * dt;
+    const movementX =
+      -Math.sin(bike.rotation.y) * movementSpeed * dt;
 
-    bike.position.z -=
-      Math.cos(bike.rotation.y) * movementSpeed * dt;
+    const movementZ =
+      -Math.cos(bike.rotation.y) * movementSpeed * dt;
+
+    const currentX = bike.position.x;
+    const currentZ = bike.position.z;
+
+    const desiredX = currentX + movementX;
+    const desiredZ = currentZ + movementZ;
+
+    // Resolve X and Z separately to allow sliding along obstacles
+    let resolvedX = currentX;
+    let resolvedZ = currentZ;
+
+    if (!isWorldPositionBlocked(desiredX, currentZ)) {
+      resolvedX = desiredX;
+    }
+
+    if (!isWorldPositionBlocked(resolvedX, desiredZ)) {
+      resolvedZ = desiredZ;
+    }
+
+    const collisionOccurred =
+      resolvedX !== desiredX || resolvedZ !== desiredZ;
+
+    bike.position.x = resolvedX;
+    bike.position.z = resolvedZ;
+
+    // Reduce speed when blocked on both axes
+    if (
+      collisionOccurred &&
+      resolvedX === currentX &&
+      resolvedZ === currentZ
+    ) {
+      speedRef.current = THREE.MathUtils.damp(
+        speedRef.current,
+        0,
+        12,
+        dt
+      );
+    }
 
     // Lean
     bike.rotation.z = THREE.MathUtils.damp(
@@ -149,7 +188,7 @@ function GameScene({ onSpeedChange, onCameraChange, cameraMode }) {
 
     camera.lookAt(lookTarget.current);
 
-    // HUD update
+    // HUD
     uiUpdateTimer.current += dt;
 
     if (uiUpdateTimer.current >= 0.1) {
@@ -171,7 +210,9 @@ function GameScene({ onSpeedChange, onCameraChange, cameraMode }) {
       />
 
       <TestRoad />
+            <TrafficManager />
 
+            
       <Motorcycle
         bikeRef={bikeRef}
         speedRef={speedRef}
