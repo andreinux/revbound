@@ -86,3 +86,160 @@
   font-weight: 400;
   letter-spacing: 1px;
 }
+
+.heat-panel {
+  position: absolute;
+  top: 82px;
+  left: 28px;
+  width: min(260px, calc(100vw - 56px));
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.55);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+}
+
+.heat-heading {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.heat-track {
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.heat-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #e8b34d, #e36b35);
+  transition: width 120ms linear;
+}
+
+.heat-fill.heat-warning {
+  background: linear-gradient(90deg, #ed8c36, #e53935);
+}
+
+.pursuit-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 11px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  color: #c9d0d8;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #7b8794;
+}
+
+.pursuit-active {
+  color: #ff7770;
+}
+
+.pursuit-active .status-dot {
+  background: #f04444;
+  box-shadow: 0 0 10px rgba(240, 68, 68, 0.85);
+  animation: pursuit-pulse 0.8s infinite alternate;
+}
+
+.heat-hint {
+  margin-top: 7px;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 10px;
+  letter-spacing: 0.2px;
+}
+
+.crash-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.78);
+  color: white;
+  font-family: Arial, sans-serif;
+  pointer-events: none;
+}
+
+.crash-title {
+  color: #e63939;
+  font-size: clamp(64px, 12vw, 120px);
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-shadow: 0 0 25px rgba(230, 57, 57, 0.5);
+}
+
+.crash-subtitle {
+  margin-top: 12px;
+  color: #ddd;
+  font-size: 16px;
+  letter-spacing: 0.18em;
+}
+
+.crash-respawn {
+  margin-top: 28px;
+  color: #aaa;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+}
+
+@keyframes pursuit-pulse {
+  from {
+    opacity: 0.45;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 600px) {
+  .hud-title {
+    top: 18px;
+    left: 16px;
+    font-size: 20px;
+  }
+
+  .camera-indicator {
+    top: 20px;
+    right: 16px;
+    font-size: 10px;
+  }
+
+  .heat-panel {
+    top: 64px;
+    left: 16px;
+    width: 210px;
+  }
+
+  .controls-guide {
+    left: 16px;
+    bottom: 16px;
+    padding: 9px 11px;
+    font-size: 11px;
+  }
+
+  .speed-display {
+    right: 18px;
+    bottom: 20px;
+  }
+
+  .speed-display span {
+    font-size: 48px;
+  }
+}
