@@ -77,19 +77,20 @@ function GameScene({ onSpeedChange, onCameraChange, cameraMode }) {
 
     const speedFactor = speedRef.current / 120;
 
-    // Steering
+    // Steering input
     const steeringInput = (right ? 1 : 0) - (left ? 1 : 0);
 
     steeringRef.current = THREE.MathUtils.damp(
       steeringRef.current,
       steeringInput,
-      9,
+      10,
       dt
     );
 
+    // Stronger turning response, especially at lower speeds
     const steeringPower = THREE.MathUtils.lerp(
-      0.75,
-      0.28,
+      2.4,
+      0.85,
       speedFactor
     );
 
@@ -99,40 +100,16 @@ function GameScene({ onSpeedChange, onCameraChange, cameraMode }) {
     // Movement
     const movementSpeed = speedRef.current * 0.12;
 
-    const nextX =
-      bike.position.x -
+    bike.position.x -=
       Math.sin(bike.rotation.y) * movementSpeed * dt;
 
-    const nextZ =
-      bike.position.z -
+    bike.position.z -=
       Math.cos(bike.rotation.y) * movementSpeed * dt;
-
-    // Temporary road boundary
-    const roadLimit = 4.2;
-
-    if (Math.abs(nextX) <= roadLimit) {
-      bike.position.x = nextX;
-    } else {
-      bike.position.x = THREE.MathUtils.clamp(
-        nextX,
-        -roadLimit,
-        roadLimit
-      );
-
-      bike.rotation.y = THREE.MathUtils.damp(
-        bike.rotation.y,
-        0,
-        2.5,
-        dt
-      );
-    }
-
-    bike.position.z = nextZ;
 
     // Lean
     bike.rotation.z = THREE.MathUtils.damp(
       bike.rotation.z,
-      -steeringRef.current * speedFactor * 0.2,
+      -steeringRef.current * speedFactor * 0.25,
       5,
       dt
     );
@@ -154,17 +131,10 @@ function GameScene({ onSpeedChange, onCameraChange, cameraMode }) {
       lookTarget.current.copy(bike.position);
       lookTarget.current.y += 1.1;
     } else {
-      // Lower first-person riding position
-      cameraPosition.current.set(
-        0,
-        2.05,
-        0.05
-      );
-
+      cameraPosition.current.set(0, 2.05, 0.05);
       cameraPosition.current.applyAxisAngle(worldUp, yaw);
       cameraPosition.current.add(bike.position);
 
-      // Slightly downward road perspective
       lookTarget.current.set(
         bike.position.x - Math.sin(yaw) * 20,
         bike.position.y + 1.95,
