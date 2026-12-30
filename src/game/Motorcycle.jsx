@@ -1,8 +1,11 @@
-
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import Rider from "./Rider";
+import { SPEED_TO_WORLD } from "./motorcyclePhysics";
+
+const FRONT_WHEEL_RADIUS = 0.4;
+const REAR_WHEEL_RADIUS = 0.42;
 
 function Wheel({ position, radius, wheelRef }) {
   return (
@@ -137,38 +140,88 @@ function MotorcycleBody({ handlebarRef, paintColor, accentColor }) {
 export default function Motorcycle({
   bikeRef,
   speedRef,
+  physicsRef,
   firstPerson = false,
   bikeConfig,
 }) {
+  // Visual-only group separated from physics root (bikeRef) so lean/pitch never alter heading or collisions.
+  const leanGroupRef = useRef();
   const frontWheel = useRef();
+  const frontSteerRef = useRef();
   const rearWheel = useRef();
   const handlebarRef = useRef();
 
   useFrame((_, delta) => {
-    const speed = speedRef.current;
-    if (frontWheel.current) frontWheel.current.rotation.x -= speed * delta * 0.08;
-    if (rearWheel.current) rearWheel.current.rotation.x -= speed * delta * 0.08;
+    const dt = Math.min(delta, 0.05);
+    const physics = physicsRef?.current;
+    const forwardSpeedWorld =
+      physics?.forwardSpeedWorld ?? speedRef.current * SPEED_TO_WORLD;
+
+    // Roll wheels proportionally to actual forward ground speed (negative X rotation rolls toward -Z).
+    if (frontWheel.current) {
+      frontWheel.current.rotation.x -=
+        (forwardSpeedWorld / FRONT_WHEEL_RADIUS) * dt;
+    }
+    if (rearWheel.current) {
+      rearWheel.current.rotation.x -=
+        (forwardSpeedWorld / REAR_WHEEL_RADIUS) * dt;
+    }
+
+    // Visual leaning and subtle acceleration/braking weight transfer on the inner visual group.
+    if (leanGroupRef.current) {
+      const targetLean = physics?.leanAngle ?? 0;
+      const targetPitch = physics?.pitchAngle ?? 0;
+
+      leanGroupRef.current.rotation.order = "YXZ";
+      leanGroupRef.current.rotation.z = targetLean;
+      leanGroupRef.current.rotation.x = targetPitch;
+    }
+
+    // Steering visual: negative rotation.y steers right (+X) when forward is -Z.
+    const targetHandlebar =
+      physics?.handlebarAngle ?? -(bikeRef.current?.steering ?? 0) * 0.3;
+
     if (handlebarRef.current) {
-      const steering = bikeRef.current?.steering ?? 0;
       handlebarRef.current.rotation.y = THREE.MathUtils.damp(
         handlebarRef.current.rotation.y,
-        steering * 0.3,
-        8,
-        delta
+        targetHandlebar,
+        14,
+        dt
+      );
+    }
+
+    if (frontSteerRef.current) {
+      frontSteerRef.current.rotation.y = THREE.MathUtils.damp(
+        frontSteerRef.current.rotation.y,
+        targetHandlebar,
+        14,
+        dt
       );
     }
   });
 
   return (
     <group ref={bikeRef}>
-      <MotorcycleBody
-        handlebarRef={handlebarRef}
-        paintColor={bikeConfig.color}
-        accentColor={bikeConfig.accent}
-      />
-      <Wheel position={[0, 0.4, -0.85]} radius={0.4} wheelRef={frontWheel} />
-      <Wheel position={[0, 0.4, 0.85]} radius={0.42} wheelRef={rearWheel} />
-      <Rider firstPerson={firstPerson} />
+      <group ref={leanGroupRef}>
+        <MotorcycleBody
+          handlebarRef={handlebarRef}
+          paintColor={bikeConfig.color}
+          accentColor={bikeConfig.accent}
+        />
+        <group ref={frontSteerRef} position={[0, FRONT_WHEEL_RADIUS, -0.85]}>
+          <Wheel
+            position={[0, 0, 0]}
+            radius={FRONT_WHEEL_RADIUS}
+            wheelRef={frontWheel}
+          />
+        </group>
+        <Wheel
+          position={[0, REAR_WHEEL_RADIUS, 0.85]}
+          radius={REAR_WHEEL_RADIUS}
+          wheelRef={rearWheel}
+        />
+        <Rider firstPerson={firstPerson} />
+      </group>
     </group>
   );
 }
