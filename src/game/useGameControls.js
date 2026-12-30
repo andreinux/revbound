@@ -1,7 +1,9 @@
+
 import { useEffect, useRef } from "react";
 
-export default function useGameControls() {
-  const keys = useRef({});
+export default function useGameControls(externalKeysRef) {
+  const internalKeysRef = useRef({});
+  const keys = externalKeysRef ?? internalKeysRef;
 
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -33,7 +35,7 @@ export default function useGameControls() {
       window.removeEventListener("keyup", handleKeyUp);
       window.removeEventListener("blur", handleBlur);
     };
-  }, []);
+  }, [keys]);
 
   return keys;
 }

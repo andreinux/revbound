@@ -1,3 +1,4 @@
+
 import { useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Sky } from "@react-three/drei";
@@ -41,6 +42,7 @@ function GameScene({
   onPursuitChange,
   cameraMode,
   trafficPositionsRef,
+  bikeConfig,
 }) {
   const bikeRef = useRef();
   const keys = useGameControls();
@@ -136,22 +138,22 @@ function GameScene({
 
       // Acceleration and braking
       if (accelerating) {
-        speedRef.current += 18 * dt;
+        speedRef.current += bikeConfig.acceleration * dt;
       } else {
         speedRef.current -= 5 * dt;
       }
 
       if (braking) {
-        speedRef.current -= 30 * dt;
+        speedRef.current -= bikeConfig.braking * dt;
       }
 
       speedRef.current = THREE.MathUtils.clamp(
         speedRef.current,
         0,
-        120
+        bikeConfig.maxSpeed
       );
 
-      const speedFactor = speedRef.current / 120;
+      const speedFactor = speedRef.current / bikeConfig.maxSpeed;
 
       // Steering
       const steeringInput =
@@ -165,8 +167,8 @@ function GameScene({
       );
 
       const steeringPower = THREE.MathUtils.lerp(
-        2.4,
-        0.85,
+        bikeConfig.steering,
+        bikeConfig.steering * 0.35,
         speedFactor
       );
 
@@ -434,12 +436,13 @@ function GameScene({
         bikeRef={bikeRef}
         speedRef={speedRef}
         firstPerson={cameraMode === "first"}
+        bikeConfig={bikeConfig}
       />
     </>
   );
 }
 
-export default function GameCanvas() {
+export default function GameCanvas({ bikeConfig }) {
   const [speed, setSpeed] = useState(0);
   const [cameraMode, setCameraMode] = useState("third");
   const [crashed, setCrashed] = useState(false);
@@ -466,11 +469,15 @@ export default function GameCanvas() {
           onPursuitChange={setPursuitActive}
           cameraMode={cameraMode}
           trafficPositionsRef={trafficPositionsRef}
+          bikeConfig={bikeConfig}
         />
       </Canvas>
 
       <div className="game-hud">
-        <div className="hud-title">REVBOUND</div>
+        <div className="hud-title">
+          REVBOUND
+          <span className="hud-bike-name">{bikeConfig.name}</span>
+        </div>
 
         <div className="camera-indicator">
           {cameraMode === "third"
