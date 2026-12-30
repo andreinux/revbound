@@ -1,7 +1,7 @@
-
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import GameCanvas from "./game/GameCanvas";
 import { BIKES, DEFAULT_BIKE } from "./game/bikeData";
+import { loadGameSettings, saveGameSettings } from "./game/gameSettings";
 import "./App.css";
 
 function BikeSilhouette({ bike }) {
@@ -78,7 +78,7 @@ function Garage({ selectedBike, onSelect, onRide }) {
           </div>
         </div>
       </section>
-      <footer className="garage-footer"><span>FICTIONAL VEHICLES · ORIGINAL REVBOUND DESIGNS</span><span>WASD / ARROWS TO RIDE · C TO CHANGE CAMERA</span></footer>
+      <footer className="garage-footer"><span>FICTIONAL VEHICLES · ORIGINAL REVBOUND DESIGNS</span><span>WASD / ARROWS TO RIDE · C CAMERA · ESC PAUSE</span></footer>
     </main>
   );
 }
@@ -86,6 +86,12 @@ function Garage({ selectedBike, onSelect, onRide }) {
 function App() {
   const [selectedBike, setSelectedBike] = useState(DEFAULT_BIKE);
   const [screen, setScreen] = useState("garage");
+  const [settings, setSettings] = useState(() => loadGameSettings());
+
+  const handleSettingsChange = useCallback((nextSettings) => {
+    setSettings(nextSettings);
+    saveGameSettings(nextSettings);
+  }, []);
 
   if (screen === "garage") {
     return (
@@ -99,8 +105,12 @@ function App() {
 
   return (
     <main className="app">
-      <GameCanvas bikeConfig={selectedBike} />
-      <button className="return-garage-button" onClick={() => setScreen("garage")} type="button">GARAGE ↗</button>
+      <GameCanvas
+        bikeConfig={selectedBike}
+        settings={settings}
+        onSettingsChange={handleSettingsChange}
+        onReturnToGarage={() => setScreen("garage")}
+      />
     </main>
   );
 }

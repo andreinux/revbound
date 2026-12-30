@@ -14,7 +14,7 @@ function Wheel({ position }) {
   );
 }
 
-export default function PursuitMotorcycle({ pursuitRef }) {
+export default function PursuitMotorcycle({ pursuitRef, pausedRef }) {
   const groupRef = useRef();
   const beaconRef = useRef();
   const lightTimerRef = useRef(0);
@@ -25,7 +25,7 @@ export default function PursuitMotorcycle({ pursuitRef }) {
     const pursuit = pursuitRef.current;
     groupRef.current.visible = pursuit.active;
 
-    if (!pursuit.active) return;
+    if (!pursuit.active || pausedRef?.current) return;
 
     groupRef.current.position.set(
       pursuit.x,

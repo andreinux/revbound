@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Sky } from "@react-three/drei";
 import * as THREE from "three";
@@ -7,8 +7,13 @@ import Motorcycle from "./Motorcycle";
 import TestRoad from "./TestRoad";
 import TrafficManager from "./traffic/TrafficManager";
 import PursuitMotorcycle from "./traffic/PursuitMotorcycle";
+import PauseMenu from "./PauseMenu";
 import useGameControls from "./useGameControls";
 import { isWorldPositionBlocked } from "./worldColliders";
+import {
+  DEFAULT_GAME_SETTINGS,
+  GRAPHICS_PRESETS,
+} from "./gameSettings";
 import {
   createMotorcycleState,
   resetMotorcycleState,
@@ -35,6 +40,13 @@ const PURSUIT_MAX_SPEED = 12.8;
 const PURSUIT_TURN_RATE = 2.4;
 const PURSUIT_SPAWN_DISTANCE = 17;
 
+function clearKeyMap(keyMap) {
+  if (!keyMap) return;
+  for (const code of Object.keys(keyMap)) {
+    keyMap[code] = false;
+  }
+}
+
 function GameScene({
   onSpeedChange,
   onCameraChange,
@@ -45,9 +57,13 @@ function GameScene({
   trafficPositionsRef,
   bikeConfig,
   keysRef,
+  pausedRef,
+  restartPendingRef,
+  settingsRef,
+  graphicsQuality,
 }) {
   const bikeRef = useRef();
-  const keys = useGameControls(keysRef);
+  const keys = useGameControls(keysRef, pausedRef);
 
   const speedRef = useRef(0);
   const physicsRef = useRef(
@@ -59,6 +75,7 @@ function GameScene({
   const cameraInitializedRef = useRef(false);
   const previousCameraKey = useRef(false);
   const uiUpdateTimer = useRef(0);
+  const appliedGraphicsRef = useRef(null);
 
   const crashedRef = useRef(false);
   const crashTimerRef = useRef(0);
@@ -78,13 +95,57 @@ function GameScene({
   const cameraUp = useRef(new THREE.Vector3(0, 1, 0));
   const worldUp = useRef(new THREE.Vector3(0, 1, 0));
 
+  const graphicsPreset =
+    GRAPHICS_PRESETS[graphicsQuality] ?? GRAPHICS_PRESETS.medium;
+
   useFrame((state, delta) => {
+    const camera = state.camera;
+    const gl = state.gl;
+
+    // Apply graphics quality settings immediately (including while paused).
+    if (appliedGraphicsRef.current !== graphicsQuality) {
+      const preset =
+        GRAPHICS_PRESETS[graphicsQuality] ?? GRAPHICS_PRESETS.medium;
+      const deviceDpr =
+        typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
+
+      gl.setPixelRatio(Math.min(deviceDpr, preset.pixelRatioCap));
+      gl.shadowMap.enabled = preset.shadows;
+      gl.shadowMap.needsUpdate = true;
+
+      camera.far = preset.cameraFar;
+      camera.updateProjectionMatrix();
+
+      appliedGraphicsRef.current = graphicsQuality;
+    }
+
     if (!bikeRef.current) return;
 
-    const camera = state.camera;
     const dt = Math.min(delta, 0.05);
     const bike = bikeRef.current;
     const physics = physicsRef.current;
+
+    const snapCameraBehindBike = () => {
+      const speedRatio = 0;
+      const followDistance = THREE.MathUtils.lerp(5.8, 6.9, speedRatio);
+      const followHeight = THREE.MathUtils.lerp(3.05, 3.25, speedRatio);
+
+      cameraYawRef.current = physics.yaw;
+      cameraPosition.current.set(
+        bike.position.x + Math.sin(physics.yaw) * followDistance,
+        bike.position.y + followHeight,
+        bike.position.z + Math.cos(physics.yaw) * followDistance
+      );
+      desiredLookTarget.current.set(
+        bike.position.x - Math.sin(physics.yaw) * 1.6,
+        bike.position.y + 1.2,
+        bike.position.z - Math.cos(physics.yaw) * 1.6
+      );
+      lookTarget.current.copy(desiredLookTarget.current);
+      camera.position.copy(cameraPosition.current);
+      camera.up.copy(worldUp.current);
+      camera.lookAt(lookTarget.current);
+    };
 
     // Ensure root bike transform uses Y-first rotation order and starts at respawn.
     if (!cameraInitializedRef.current) {
@@ -95,14 +156,63 @@ function GameScene({
         RESPAWN_POSITION.z
       );
       bike.rotation.set(0, 0, 0);
-      cameraYawRef.current = 0;
-      desiredLookTarget.current.set(
-        RESPAWN_POSITION.x,
-        RESPAWN_POSITION.y + 1.2,
-        RESPAWN_POSITION.z - 2
-      );
-      lookTarget.current.copy(desiredLookTarget.current);
+      snapCameraBehindBike();
       cameraInitializedRef.current = true;
+    }
+
+    // Handle explicit Restart Ride requests cleanly (even if paused).
+    if (restartPendingRef.current) {
+      restartPendingRef.current = false;
+
+      resetMotorcycleState(
+        physics,
+        RESPAWN_POSITION.x,
+        RESPAWN_POSITION.z,
+        0
+      );
+
+      bike.position.set(
+        RESPAWN_POSITION.x,
+        RESPAWN_POSITION.y,
+        RESPAWN_POSITION.z
+      );
+      bike.rotation.set(0, 0, 0);
+      bike.steering = 0;
+
+      speedRef.current = 0;
+      heatRef.current = 0;
+      pursuitRef.current.active = false;
+      pursuitRef.current.speed = 0;
+      crashedRef.current = false;
+      crashTimerRef.current = 0;
+      uiUpdateTimer.current = 0;
+      previousCameraKey.current = false;
+      clearKeyMap(keysRef.current);
+
+      if (cameraModeRef.current === "third") {
+        snapCameraBehindBike();
+      } else {
+        cameraPosition.current.set(0, 2.02, -0.02).add(bike.position);
+        desiredLookTarget.current.set(
+          bike.position.x,
+          bike.position.y + 1.9,
+          bike.position.z - 24
+        );
+        lookTarget.current.copy(desiredLookTarget.current);
+        camera.position.copy(cameraPosition.current);
+        camera.up.copy(worldUp.current);
+        camera.lookAt(lookTarget.current);
+      }
+
+      onSpeedChange(0);
+      onHeatChange(0);
+      onPursuitChange(false);
+      onCrashChange(false);
+    }
+
+    // Freeze simulation, physics, heat, pursuit, collisions, and camera while paused.
+    if (pausedRef.current) {
+      return;
     }
 
     // Camera switching
@@ -310,16 +420,20 @@ function GameScene({
       }
     }
 
-    // Camera tracking
+    // Camera tracking (cameraSensitivity affects camera ONLY, never steering physics).
     const yaw = physics.yaw;
     const speedRatio = THREE.MathUtils.clamp(
       physics.speed / bikeConfig.maxSpeed,
       0,
       1
     );
+    const camSensitivity = THREE.MathUtils.clamp(
+      settingsRef.current?.cameraSensitivity ?? 1.0,
+      0.5,
+      2.0
+    );
 
     if (cameraModeRef.current === "third") {
-      // Blend heading with actual travel vector so turns read along the curved trajectory.
       let targetCameraYaw = yaw;
       const moveSpeed = Math.hypot(physics.vx, physics.vz);
       if (moveSpeed > 1.2) {
@@ -332,7 +446,8 @@ function GameScene({
       if (cameraSwitched) {
         cameraYawRef.current = targetCameraYaw;
       } else {
-        const followRate = THREE.MathUtils.lerp(4.6, 6.2, speedRatio);
+        const followRate =
+          THREE.MathUtils.lerp(4.6, 6.2, speedRatio) * camSensitivity;
         const yawDiff = wrapAngle(targetCameraYaw - cameraYawRef.current);
         cameraYawRef.current = wrapAngle(
           cameraYawRef.current + yawDiff * (1 - Math.exp(-followRate * dt))
@@ -342,8 +457,12 @@ function GameScene({
       const camYaw = cameraYawRef.current;
       const followDistance = THREE.MathUtils.lerp(5.8, 6.9, speedRatio);
       const followHeight = THREE.MathUtils.lerp(3.05, 3.25, speedRatio);
-      // Slight lateral offset exposes the motorcycle's lean silhouette cleanly.
-      const lateralOffset = -physics.leanAngle * 0.55;
+      const swayScale = THREE.MathUtils.lerp(
+        0.7,
+        1.25,
+        (camSensitivity - 0.5) / 1.5
+      );
+      const lateralOffset = -physics.leanAngle * 0.55 * swayScale;
 
       const backX = Math.sin(camYaw);
       const backZ = Math.cos(camYaw);
@@ -363,7 +482,6 @@ function GameScene({
         bike.position.z - Math.cos(yaw) * lookAhead
       );
 
-      // Attach tightly to bike position so speed never leaves the camera lagging far behind.
       if (cameraSwitched) {
         camera.position.copy(cameraPosition.current);
         lookTarget.current.copy(desiredLookTarget.current);
@@ -371,22 +489,19 @@ function GameScene({
         camera.position.copy(cameraPosition.current);
         lookTarget.current.lerp(
           desiredLookTarget.current,
-          1 - Math.exp(-14 * dt)
+          1 - Math.exp(-14 * camSensitivity * dt)
         );
       }
 
-      // Keep horizon level in third person so bike leaning is unmistakable.
       camera.up.copy(worldUp.current);
       camera.lookAt(lookTarget.current);
 
-      // Subtle dynamic FOV for speed sensation.
       const targetFov = THREE.MathUtils.lerp(65, 73, speedRatio);
       if (Math.abs(camera.fov - targetFov) > 0.02) {
         camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, 5, dt);
         camera.updateProjectionMatrix();
       }
     } else {
-      // First-person: anchor directly to rider head position so high speed never pulls camera behind the torso.
       const headOffsetX = -physics.leanAngle * 0.22;
       const headOffsetY = 2.02 - Math.abs(physics.leanAngle) * 0.1;
       const headOffsetZ = -0.02;
@@ -397,8 +512,7 @@ function GameScene({
 
       camera.position.copy(cameraPosition.current);
 
-      // Subtle corner-anticipation look vector following actual heading.
-      const lookYaw = yaw + physics.yawRate * 0.07;
+      const lookYaw = yaw + physics.yawRate * 0.07 * camSensitivity;
       desiredLookTarget.current.set(
         bike.position.x - Math.sin(lookYaw) * 24,
         bike.position.y + 1.9 + physics.pitchAngle * 6,
@@ -410,12 +524,16 @@ function GameScene({
       } else {
         lookTarget.current.lerp(
           desiredLookTarget.current,
-          1 - Math.exp(-20 * dt)
+          1 - Math.exp(-20 * camSensitivity * dt)
         );
       }
 
-      // Gentle camera roll (~6° max) communicates lean naturally without disorienting tilt.
-      const subtleRoll = physics.leanAngle * 0.18;
+      const rollScale = THREE.MathUtils.clamp(
+        0.18 * (0.75 + 0.25 * camSensitivity),
+        0.12,
+        0.26
+      );
+      const subtleRoll = physics.leanAngle * rollScale;
       cameraUp.current
         .set(-Math.sin(subtleRoll), Math.cos(subtleRoll), 0)
         .applyAxisAngle(worldUp.current, yaw);
@@ -444,24 +562,41 @@ function GameScene({
     <>
       <Sky sunPosition={[100, 20, 100]} />
 
-      <ambientLight intensity={1.2} />
+      <fog
+        attach="fog"
+        args={["#c9dff0", graphicsPreset.fogNear, graphicsPreset.fogFar]}
+      />
+
+      <ambientLight intensity={graphicsPreset.ambientIntensity} />
 
       <directionalLight
+        key={`sun-${graphicsPreset.id}`}
         position={[10, 15, 5]}
-        intensity={2}
-        castShadow
+        intensity={graphicsPreset.directionalIntensity}
+        castShadow={graphicsPreset.shadows}
+        shadow-mapSize={[
+          graphicsPreset.shadowMapSize,
+          graphicsPreset.shadowMapSize,
+        ]}
       />
 
       <TestRoad />
 
-      <TrafficManager trafficPositionsRef={trafficPositionsRef} />
+      <TrafficManager
+        trafficPositionsRef={trafficPositionsRef}
+        pausedRef={pausedRef}
+      />
 
-      <PursuitMotorcycle pursuitRef={pursuitRef} />
+      <PursuitMotorcycle
+        pursuitRef={pursuitRef}
+        pausedRef={pausedRef}
+      />
 
       <Motorcycle
         bikeRef={bikeRef}
         speedRef={speedRef}
         physicsRef={physicsRef}
+        pausedRef={pausedRef}
         firstPerson={cameraMode === "first"}
         bikeConfig={bikeConfig}
       />
@@ -469,24 +604,118 @@ function GameScene({
   );
 }
 
-export default function GameCanvas({ bikeConfig, keysRef }) {
+export default function GameCanvas({
+  bikeConfig,
+  keysRef: externalKeysRef,
+  settings = DEFAULT_GAME_SETTINGS,
+  onSettingsChange,
+  onReturnToGarage,
+}) {
   const [speed, setSpeed] = useState(0);
   const [cameraMode, setCameraMode] = useState("third");
   const [crashed, setCrashed] = useState(false);
   const [heat, setHeat] = useState(0);
   const [pursuitActive, setPursuitActive] = useState(false);
 
+  const [paused, setPaused] = useState(false);
+  const [pauseView, setPauseView] = useState("main");
+
+  const internalKeysRef = useRef({});
+  const keysRef = externalKeysRef ?? internalKeysRef;
   const trafficPositionsRef = useRef([]);
+  const pausedRef = useRef(false);
+  const restartPendingRef = useRef(false);
+  const settingsRef = useRef(settings);
+
+  const graphicsPreset =
+    GRAPHICS_PRESETS[settings.graphicsQuality] ?? GRAPHICS_PRESETS.medium;
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+
+  const clearInputs = useCallback(() => {
+    clearKeyMap(externalKeysRef ? externalKeysRef.current : internalKeysRef.current);
+  }, [externalKeysRef]);
+
+  const openPauseMenu = useCallback(() => {
+    clearInputs();
+    // Blur focused buttons so holding Space to brake cannot trigger a menu action.
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    pausedRef.current = true;
+    setPauseView("main");
+    setPaused(true);
+  }, [clearInputs]);
+
+  const resumeGame = useCallback(() => {
+    clearInputs();
+    pausedRef.current = false;
+    setPauseView("main");
+    setPaused(false);
+  }, [clearInputs]);
+
+  const handleRestartRide = useCallback(() => {
+    clearInputs();
+    restartPendingRef.current = true;
+    pausedRef.current = false;
+    setPauseView("main");
+    setPaused(false);
+  }, [clearInputs]);
+
+  const handleReturnToGarage = useCallback(() => {
+    clearInputs();
+    pausedRef.current = false;
+    setPauseView("main");
+    setPaused(false);
+    if (onReturnToGarage) {
+      onReturnToGarage();
+    }
+  }, [clearInputs, onReturnToGarage]);
+
+  const handleSettingsChange = useCallback(
+    (nextSettings) => {
+      settingsRef.current = nextSettings;
+      if (onSettingsChange) {
+        onSettingsChange(nextSettings);
+      }
+    },
+    [onSettingsChange]
+  );
+
+  // ESC toggles pause (or exits Settings back to the main Pause view first).
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.code !== "Escape" || event.repeat) return;
+
+      event.preventDefault();
+
+      if (pausedRef.current) {
+        if (pauseView === "settings") {
+          setPauseView("main");
+        } else {
+          resumeGame();
+        }
+      } else {
+        openPauseMenu();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [openPauseMenu, pauseView, resumeGame]);
 
   return (
     <div className="game-container">
       <Canvas
-        shadows
+        shadows={graphicsPreset.shadows}
         camera={{
           position: [0, 4, 8],
           fov: 65,
+          far: graphicsPreset.cameraFar,
         }}
-        dpr={[1, 1.5]}
+        dpr={graphicsPreset.dpr}
       >
         <GameScene
           onSpeedChange={setSpeed}
@@ -498,6 +727,10 @@ export default function GameCanvas({ bikeConfig, keysRef }) {
           trafficPositionsRef={trafficPositionsRef}
           bikeConfig={bikeConfig}
           keysRef={keysRef}
+          pausedRef={pausedRef}
+          restartPendingRef={restartPendingRef}
+          settingsRef={settingsRef}
+          graphicsQuality={settings.graphicsQuality}
         />
       </Canvas>
 
@@ -507,9 +740,31 @@ export default function GameCanvas({ bikeConfig, keysRef }) {
           <span className="hud-bike-name">{bikeConfig.name}</span>
         </div>
 
+        <div className="hud-top-actions">
+          <button
+            type="button"
+            className="hud-action-button hud-pause-button"
+            onClick={openPauseMenu}
+            aria-label="Pause game"
+          >
+            <span aria-hidden="true">❚❚</span>
+            <span>PAUSE</span>
+          </button>
+
+          {onReturnToGarage && (
+            <button
+              type="button"
+              className="hud-action-button"
+              onClick={handleReturnToGarage}
+            >
+              GARAGE ↗
+            </button>
+          )}
+        </div>
+
         <div className="camera-indicator">
           {cameraMode === "third" ? "THIRD PERSON" : "FIRST PERSON"}
-          <span>PRESS C TO SWITCH</span>
+          <span>C CAMERA · ESC PAUSE</span>
         </div>
 
         <div className="heat-panel">
@@ -551,17 +806,30 @@ export default function GameCanvas({ bikeConfig, keysRef }) {
           S / ↓ Brake<br />
           A / ← Steer left<br />
           D / → Steer right<br />
-          C Camera switch
+          C Camera · ESC Pause
         </div>
       </div>
 
-      {crashed && (
+      {crashed && !paused && (
         <div className="crash-overlay">
           <div className="crash-title">WASTED</div>
           <div className="crash-subtitle">YOU CRASHED</div>
           <div className="crash-respawn">RESPAWNING...</div>
         </div>
       )}
+
+      <PauseMenu
+        isOpen={paused}
+        view={pauseView}
+        bikeConfig={bikeConfig}
+        settings={settings}
+        onResume={resumeGame}
+        onRestart={handleRestartRide}
+        onOpenSettings={() => setPauseView("settings")}
+        onBackToPause={() => setPauseView("main")}
+        onReturnToGarage={handleReturnToGarage}
+        onSettingsChange={handleSettingsChange}
+      />
     </div>
   );
 }

@@ -1,12 +1,17 @@
 
 import { useEffect, useRef } from "react";
 
-export default function useGameControls(externalKeysRef) {
+export default function useGameControls(externalKeysRef, pausedRef) {
   const internalKeysRef = useRef({});
   const keys = externalKeysRef ?? internalKeysRef;
 
   useEffect(() => {
     const handleKeyDown = (event) => {
+      // Never intercept Escape here; Pause handling owns Escape exclusively.
+      if (event.code === "Escape") return;
+
+      if (pausedRef?.current) return;
+
       keys.current[event.code] = true;
 
       if (
@@ -19,6 +24,7 @@ export default function useGameControls(externalKeysRef) {
     };
 
     const handleKeyUp = (event) => {
+      if (event.code === "Escape") return;
       keys.current[event.code] = false;
     };
 
@@ -35,7 +41,7 @@ export default function useGameControls(externalKeysRef) {
       window.removeEventListener("keyup", handleKeyUp);
       window.removeEventListener("blur", handleBlur);
     };
-  }, [keys]);
+  }, [keys, pausedRef]);
 
   return keys;
 }

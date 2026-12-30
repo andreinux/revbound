@@ -62,7 +62,7 @@ function getPathPosition(path, distance) {
   return { x: 0, z: 0, yaw: 0 };
 }
 
-export default function TrafficManager({ trafficPositionsRef }) {
+export default function TrafficManager({ trafficPositionsRef, pausedRef }) {
   const simulation = useMemo(() => {
     const paths = Object.fromEntries(
       Object.entries(TRAFFIC_PATHS).map(([name, points]) => [
@@ -102,6 +102,8 @@ export default function TrafficManager({ trafficPositionsRef }) {
   const vehiclesRef = useRef(simulation.vehicles);
 
   useFrame((_, delta) => {
+    if (pausedRef?.current) return;
+
     const vehicles = vehiclesRef.current;
     const dt = Math.min(delta, 0.05);
 

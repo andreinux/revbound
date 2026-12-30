@@ -141,6 +141,7 @@ export default function Motorcycle({
   bikeRef,
   speedRef,
   physicsRef,
+  pausedRef,
   firstPerson = false,
   bikeConfig,
 }) {
@@ -152,6 +153,8 @@ export default function Motorcycle({
   const handlebarRef = useRef();
 
   useFrame((_, delta) => {
+    if (pausedRef?.current) return;
+
     const dt = Math.min(delta, 0.05);
     const physics = physicsRef?.current;
     const forwardSpeedWorld =
