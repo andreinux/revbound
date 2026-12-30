@@ -55,6 +55,7 @@ function GameScene({
   onPursuitChange,
   cameraMode,
   trafficPositionsRef,
+  playerStateRef,
   bikeConfig,
   keysRef,
   pausedRef,
@@ -180,6 +181,12 @@ function GameScene({
       bike.steering = 0;
 
       speedRef.current = 0;
+      if (playerStateRef?.current) {
+        playerStateRef.current.x = RESPAWN_POSITION.x;
+        playerStateRef.current.z = RESPAWN_POSITION.z;
+        playerStateRef.current.yaw = 0;
+        playerStateRef.current.speed = 0;
+      }
       heatRef.current = 0;
       pursuitRef.current.active = false;
       pursuitRef.current.speed = 0;
@@ -251,6 +258,12 @@ function GameScene({
         bike.steering = 0;
 
         speedRef.current = 0;
+        if (playerStateRef?.current) {
+          playerStateRef.current.x = RESPAWN_POSITION.x;
+          playerStateRef.current.z = RESPAWN_POSITION.z;
+          playerStateRef.current.yaw = 0;
+          playerStateRef.current.speed = 0;
+        }
         cameraYawRef.current = 0;
         cameraSwitched = true;
 
@@ -293,6 +306,14 @@ function GameScene({
       bike.steering = physics.steerAngle;
 
       speedRef.current = physics.speed;
+
+      // Expose lightweight player position/speed to NPC avoidance without touching player physics.
+      if (playerStateRef?.current) {
+        playerStateRef.current.x = physics.x;
+        playerStateRef.current.z = physics.z;
+        playerStateRef.current.yaw = physics.yaw;
+        playerStateRef.current.speed = physics.speed;
+      }
 
       // Heat rises during sustained high-speed riding.
       if (speedRef.current >= HEAT_START_SPEED) {
@@ -584,6 +605,7 @@ function GameScene({
 
       <TrafficManager
         trafficPositionsRef={trafficPositionsRef}
+        playerStateRef={playerStateRef}
         pausedRef={pausedRef}
       />
 
@@ -623,6 +645,12 @@ export default function GameCanvas({
   const internalKeysRef = useRef({});
   const keysRef = externalKeysRef ?? internalKeysRef;
   const trafficPositionsRef = useRef([]);
+  const playerStateRef = useRef({
+    x: RESPAWN_POSITION.x,
+    z: RESPAWN_POSITION.z,
+    yaw: 0,
+    speed: 0,
+  });
   const pausedRef = useRef(false);
   const restartPendingRef = useRef(false);
   const settingsRef = useRef(settings);
@@ -725,6 +753,7 @@ export default function GameCanvas({
           onPursuitChange={setPursuitActive}
           cameraMode={cameraMode}
           trafficPositionsRef={trafficPositionsRef}
+          playerStateRef={playerStateRef}
           bikeConfig={bikeConfig}
           keysRef={keysRef}
           pausedRef={pausedRef}

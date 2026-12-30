@@ -1,21 +1,9 @@
 import { useCallback, useState } from "react";
 import GameCanvas from "./game/GameCanvas";
+import GarageBikePreview from "./game/GarageBikePreview";
 import { BIKES, DEFAULT_BIKE } from "./game/bikeData";
 import { loadGameSettings, saveGameSettings } from "./game/gameSettings";
 import "./App.css";
-
-function BikeSilhouette({ bike }) {
-  return (
-    <div className="bike-preview" style={{ "--bike-color": bike.color, "--bike-accent": bike.accent }} aria-hidden="true">
-      <div className="preview-wheel preview-wheel-front" />
-      <div className="preview-wheel preview-wheel-back" />
-      <div className="preview-body" />
-      <div className="preview-seat" />
-      <div className="preview-handle" />
-      <div className="preview-light" />
-    </div>
-  );
-}
 
 function StatBar({ label, value, max = 100 }) {
   const percentage = Math.max(0, Math.min(100, (value / max) * 100));
@@ -60,7 +48,7 @@ function Garage({ selectedBike, onSelect, onRide }) {
 
         <div className="bike-detail-panel">
           <div className="bike-detail-topline"><span>SELECTED MACHINE</span><span>REVBOUND MOTOR WORKS</span></div>
-          <BikeSilhouette bike={selectedBike} />
+          <GarageBikePreview bike={selectedBike} />
           <div className="bike-detail-copy">
             <div className="bike-category">{selectedBike.category}</div>
             <h2>{selectedBike.name}</h2>

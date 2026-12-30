@@ -1,14 +1,9 @@
-
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 
 function Wheel({ position }) {
   return (
-    <mesh
-      position={position}
-      rotation={[0, 0, Math.PI / 2]}
-      castShadow
-    >
+    <mesh position={position} rotation={[0, 0, Math.PI / 2]} castShadow>
       <cylinderGeometry args={[0.32, 0.32, 0.16, 10]} />
       <meshStandardMaterial color="#202020" />
     </mesh>
@@ -109,21 +104,37 @@ function MotorcycleModel({ color }) {
         <meshStandardMaterial color="#292929" />
       </mesh>
 
-      <mesh
-        position={[0, 0.65, -0.85]}
-        rotation={[Math.PI / 2, 0, 0]}
-      >
+      <mesh position={[0, 0.65, -0.85]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.4, 0.4, 0.16, 10]} />
         <meshStandardMaterial color="#202020" />
       </mesh>
 
-      <mesh
-        position={[0, 0.65, 0.85]}
-        rotation={[Math.PI / 2, 0, 0]}
-      >
+      <mesh position={[0, 0.65, 0.85]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.4, 0.4, 0.16, 10]} />
         <meshStandardMaterial color="#202020" />
       </mesh>
+    </group>
+  );
+}
+
+function BusModel({ color }) {
+  return (
+    <group>
+      <mesh position={[0, 1.35, 0]} castShadow>
+        <boxGeometry args={[2.3, 2.0, 7.6]} />
+        <meshStandardMaterial color={color} />
+      </mesh>
+
+      <mesh position={[0, 1.85, -3.82]}>
+        <boxGeometry args={[2.0, 0.8, 0.06]} />
+        <meshStandardMaterial color="#4e7488" roughness={0.3} />
+      </mesh>
+
+      {[-1.0, 1.0].map((x) =>
+        [-2.4, 2.4].map((z) => (
+          <Wheel key={`${x}-${z}`} position={[x, 0.4, z]} />
+        ))
+      )}
     </group>
   );
 }
@@ -134,13 +145,10 @@ export default function TrafficVehicle({ vehicle }) {
   useFrame(() => {
     if (!groupRef.current) return;
 
-    groupRef.current.position.set(
-      vehicle.x,
-      0,
-      vehicle.z
-    );
-
+    groupRef.current.rotation.order = "YXZ";
+    groupRef.current.position.set(vehicle.x, 0, vehicle.z);
     groupRef.current.rotation.y = vehicle.yaw;
+    groupRef.current.rotation.z = vehicle.leanAngle ?? 0;
   });
 
   let model;
@@ -158,13 +166,13 @@ export default function TrafficVehicle({ vehicle }) {
       model = <MotorcycleModel color={vehicle.color} />;
       break;
 
+    case "bus":
+      model = <BusModel color={vehicle.color} />;
+      break;
+
     default:
       model = <CarModel color={vehicle.color} />;
   }
 
-  return (
-    <group ref={groupRef}>
-      {model}
-    </group>
-  );
+  return <group ref={groupRef}>{model}</group>;
 }

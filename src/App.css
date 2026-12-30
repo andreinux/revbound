@@ -337,20 +337,31 @@
 .bike-detail-topline span:last-child { color: #687583; }
 .bike-preview {
   position: relative;
-  height: clamp(170px, 24vw, 270px);
+  height: clamp(230px, 32vw, 340px);
   overflow: hidden;
   background:
+    radial-gradient(circle at 50% 42%, rgba(232, 163, 75, 0.08), transparent 58%),
     linear-gradient(180deg, rgba(255,255,255,0.035), transparent 65%),
     repeating-linear-gradient(135deg, transparent 0 42px, rgba(255,255,255,0.018) 43px 44px);
 }
-.bike-preview::after {
+.bike-preview-3d canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+.bike-preview-badge {
   position: absolute;
-  right: 8%;
-  bottom: 22%;
-  left: 8%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(232,163,75,0.7), transparent);
-  content: "";
+  bottom: 12px;
+  left: 16px;
+  padding: 5px 9px;
+  border: 1px solid rgba(232, 163, 75, 0.38);
+  border-radius: 3px;
+  background: rgba(13, 17, 23, 0.72);
+  color: #e8a34b;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  pointer-events: none;
 }
 .preview-wheel {
   position: absolute;

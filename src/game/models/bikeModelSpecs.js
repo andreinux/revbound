@@ -1,0 +1,73 @@
+// Shared dimensions so physics root, lean pivot, wheels, and garage preview match seamlessly.
+export const BIKE_MODEL_SPECS = {
+  "underbone-150": {
+    frontZ: -0.9,
+    rearZ: 0.86,
+    frontRadius: 0.42,
+    rearRadius: 0.42,
+    frontWidth: 0.145,
+    rearWidth: 0.165,
+    rimColor: "#aeb6c0",
+    rearDisc: true,
+    knobby: false,
+  },
+  "urban-125": {
+    frontZ: -0.82,
+    rearZ: 0.82,
+    frontRadius: 0.36,
+    rearRadius: 0.37,
+    frontWidth: 0.185,
+    rearWidth: 0.205,
+    rimColor: "#b8c0c8",
+    rearDisc: false,
+    knobby: false,
+  },
+  "light-125": {
+    frontZ: -0.75,
+    rearZ: 0.75,
+    frontRadius: 0.32,
+    rearRadius: 0.33,
+    frontWidth: 0.155,
+    rearWidth: 0.165,
+    rimColor: "#c5ccd4",
+    rearDisc: false,
+    knobby: false,
+  },
+  "tourer-155": {
+    frontZ: -0.98,
+    rearZ: 0.96,
+    frontRadius: 0.4,
+    rearRadius: 0.42,
+    frontWidth: 0.22,
+    rearWidth: 0.25,
+    rimColor: "#8f98a4",
+    rearDisc: true,
+    knobby: false,
+  },
+  "trail-160": {
+    frontZ: -0.9,
+    rearZ: 0.88,
+    frontRadius: 0.43,
+    rearRadius: 0.44,
+    frontWidth: 0.21,
+    rearWidth: 0.23,
+    rimColor: "#2e343b",
+    rearDisc: true,
+    knobby: true,
+  },
+  "sport-155": {
+    frontZ: -0.92,
+    rearZ: 0.9,
+    frontRadius: 0.39,
+    rearRadius: 0.41,
+    frontWidth: 0.21,
+    rearWidth: 0.255,
+    rimColor: "#2a2e38",
+    rearDisc: true,
+    knobby: false,
+  },
+};
+
+export function getBikeModelSpec(bikeId) {
+  return BIKE_MODEL_SPECS[bikeId] ?? BIKE_MODEL_SPECS["underbone-150"];
+}

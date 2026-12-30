@@ -1,3 +1,91 @@
+export const VEHICLE_PROFILES = {
+  car: {
+    length: 4.0,
+    width: 1.9,
+    acceleration: 5.8,
+    deceleration: 8.6,
+    turnSpeedFactor: 0.72,
+    yawRate: 2.9,
+    minGap: 3.0,
+    comfortGap: 14.0,
+  },
+  jeepney: {
+    length: 5.0,
+    width: 2.0,
+    acceleration: 3.9,
+    deceleration: 6.8,
+    turnSpeedFactor: 0.58,
+    yawRate: 2.2,
+    minGap: 3.4,
+    comfortGap: 16.5,
+  },
+  tricycle: {
+    length: 2.9,
+    width: 1.8,
+    acceleration: 4.7,
+    deceleration: 7.6,
+    turnSpeedFactor: 0.68,
+    yawRate: 3.2,
+    minGap: 2.4,
+    comfortGap: 12.0,
+  },
+  motorcycle: {
+    length: 2.1,
+    width: 1.1,
+    acceleration: 7.6,
+    deceleration: 9.8,
+    turnSpeedFactor: 0.82,
+    yawRate: 3.9,
+    minGap: 2.2,
+    comfortGap: 11.5,
+  },
+  bus: {
+    length: 8.0,
+    width: 2.4,
+    acceleration: 2.8,
+    deceleration: 5.6,
+    turnSpeedFactor: 0.48,
+    yawRate: 1.6,
+    minGap: 4.5,
+    comfortGap: 20.0,
+  },
+};
+
+export const INTERSECTIONS = [
+  {
+    id: "north",
+    x: 0,
+    z: -180,
+    halfWidth: 10.5,
+    halfDepth: 11,
+    phaseOffset: 0,
+  },
+  {
+    id: "center",
+    x: 0,
+    z: 0,
+    halfWidth: 10.5,
+    halfDepth: 11,
+    phaseOffset: 8.5,
+  },
+  {
+    id: "south",
+    x: 0,
+    z: 180,
+    halfWidth: 10.5,
+    halfDepth: 11,
+    phaseOffset: 16.5,
+  },
+];
+
+export const SIGNAL_TIMING = {
+  nsGreen: 10.0,
+  nsYellow: 2.5,
+  allRedAfterNs: 1.0,
+  ewGreen: 8.0,
+  ewYellow: 2.5,
+  allRedAfterEw: 1.0,
+};
 
 export const TRAFFIC_VEHICLES = [
   // Town traffic
