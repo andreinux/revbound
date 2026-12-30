@@ -84,7 +84,11 @@ export default function Motorcycle({
           frontSteerRef={frontSteerRef}
           rearWheelRef={rearWheel}
         />
-        <Rider firstPerson={firstPerson} />
+        <Rider
+          firstPerson={firstPerson}
+          bikeConfig={bikeConfig}
+          physicsRef={physicsRef}
+        />
       </group>
     </group>
   );
