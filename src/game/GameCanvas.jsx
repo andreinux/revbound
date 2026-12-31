@@ -4,7 +4,9 @@ import { Sky } from "@react-three/drei";
 import * as THREE from "three";
 
 import Motorcycle from "./Motorcycle";
-import TestRoad from "./TestRoad";
+import RoadNetwork from "./RoadNetwork";
+import CityBuildings from "./CityBuildings";
+import CityLandmarks from "./CityLandmarks";
 import TrafficManager from "./traffic/TrafficManager";
 import PursuitMotorcycle from "./traffic/PursuitMotorcycle";
 import PauseMenu from "./PauseMenu";
@@ -601,7 +603,11 @@ function GameScene({
         ]}
       />
 
-      <TestRoad />
+      <RoadNetwork />
+
+      <CityBuildings />
+
+      <CityLandmarks />
 
       <TrafficManager
         trafficPositionsRef={trafficPositionsRef}
